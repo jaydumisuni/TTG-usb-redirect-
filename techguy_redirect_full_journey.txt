@@ -1,0 +1,163 @@
+TECHGUY TOOL – FULL ARCHITECTURE GUIDE (PAST → PRESENT → FUTURE)
+
+===================================== 1. WHERE WE STARTED (PAST SYSTEM)
+=====================================
+
+Connection: - Client connects using IP + PORT - Example:
+client.connect(host, port)
+
+Limitations: - Required same network OR port forwarding - Not
+user-friendly - Hard for real-world usage
+
+Access: - Manual key system existed - Keys generated manually but not
+integrated
+
+What was already built: ✔ Network layer (server/client) ✔ Chat system ✔
+File transfer ✔ Key system (generate/validate) ✔ Messaging
+(Telegram/WhatsApp)
+
+WHY this was not enough: - No NAT traversal - No session system - No
+easy UX - No scalable access control
+
+------------------------------------------------------------------------
+
+===================================== 2. WHAT WE CHANGED (CURRENT
+SYSTEM) =====================================
+
+Core Shift: - Removed IP-based connection - Introduced TG session system
+
+New Connection Flow: Client: → Generates TG code → Waits
+
+Technician: → Enters TG code
+
+Server: → Matches both → Connects
+
+WHY: - Removes need for IP/port knowledge - Works across networks -
+Matches real-world support tools
+
+------------------------------------------------------------------------
+
+Access Control Shift: OLD: - Manual key entry
+
+NEW: - Access checked automatically by server
+
+During Beta: → Everyone allowed
+
+After Beta: → Server enforces subscription
+
+WHY: - Cleaner UX (no typing keys every time) - Central control (cannot
+be bypassed easily)
+
+------------------------------------------------------------------------
+
+Hosting Shift: OLD: - Local PC + port forwarding / tunnel
+
+NEW: → Railway (cloud server)
+
+WHY: - Always online - No dependency on your PC - Stable public access
+
+------------------------------------------------------------------------
+
+Bot Role Introduced: - Telegram bot added
+
+CURRENT: → Registers users → Tracks usage (planned)
+
+FUTURE: → Activation + payment
+
+WHY: - Identity layer - Control layer outside app - Prevents cracking
+
+------------------------------------------------------------------------
+
+===================================== 3. CURRENT STATE (RIGHT NOW)
+=====================================
+
+System now consists of:
+
+✔ Server (Railway) - Handles TG sessions - Handles access control (beta)
+
+✔ App (Client + Technician) - UI + connection only
+
+✔ Bot (basic) - User tracking
+
+✔ Beta Mode - All users treated as active
+
+✔ Global cutoff date - e.g. July 30
+
+------------------------------------------------------------------------
+
+===================================== 4. WHAT HAPPENS NEXT (FUTURE)
+=====================================
+
+After Beta Cutoff:
+
+Server: → Stops allowing free access → Requires active plan
+
+Bot: → Becomes activation system → Handles payments
+
+Technician Flow: → Connect Telegram → Pay (later) → Get activated → Use
+app normally
+
+------------------------------------------------------------------------
+
+Pricing Model:
+
+Example: - 1 USDT → 5 hours
+
+WHY: - Flexible - Affordable - Matches technician workflow
+
+------------------------------------------------------------------------
+
+Hosting Evolution:
+
+NOW: → Railway
+
+LATER: → VPS
+
+WHY: - VPS needed for: ✔ heavy load ✔ advanced networking ✔ hardware
+integration (ISP box)
+
+------------------------------------------------------------------------
+
+===================================== 5. FINAL SYSTEM (END GOAL)
+=====================================
+
+Architecture:
+
+        [ VPS SERVER ]
+    (TG sessions + access control)
+                ↓
+    ┌───────────┴───────────┐
+    │                       │
+
+Client App Technician App │ │ └──────── CONNECT ──────┘ ↑ [ Telegram Bot
+] (identity + payment)
+
+------------------------------------------------------------------------
+
+===================================== 6. CORE PRINCIPLES
+=====================================
+
+✔ TG code = session only ✔ Access = separate (subscription) ✔ Server =
+authority ✔ Bot = control layer ✔ App = UI only
+
+------------------------------------------------------------------------
+
+===================================== 7. WHY THIS DESIGN WORKS
+=====================================
+
+✔ No port forwarding ✔ Clean user experience ✔ Hard to crack
+(server-side control) ✔ Easy to monetize later ✔ Scales without redesign
+
+------------------------------------------------------------------------
+
+===================================== SUMMARY
+=====================================
+
+PAST: - Direct IP connection - Manual keys - Limited usability
+
+PRESENT: - TG session system - Cloud server (Railway) - Beta access
+
+FUTURE: - Bot activation - Payment system - VPS scaling
+
+This ensures: - You build once - You don’t revisit architecture - You
+scale naturally

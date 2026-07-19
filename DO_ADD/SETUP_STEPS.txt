@@ -1,0 +1,244 @@
+══════════════════════════════════════════════════════════════════
+TECHGUY USB REDIRECT — SETUP CHECKLIST
+Everything you need to do before launching. In order.
+══════════════════════════════════════════════════════════════════
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ STEP 1 — RAILWAY (relay server + bot)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Files to push to your Railway repo (relay_server/ folder):
+  relay_server/server.py        ← relay registry + webhook routes + bot starter
+  relay_server/bot.py           ← Telegram bot (all commands)
+  relay_server/payments.py      ← Binance Pay + PayPal logic
+  relay_server/requirements.txt ← flask, python-telegram-bot
+
+Railway settings:
+  Root directory  → relay_server
+  Start command   → python server.py
+  PORT is set automatically by Railway — do not touch it
+
+Railway → Variables tab — set ALL of these:
+
+  # Core — always required
+  TELEGRAM_BOT_TOKEN   = 8645737634:AAEy7MnHA2CZr5dmBlas6zL84aLFTfCF1X4
+  ADMIN_TG_USERNAME    = jaydumisuni
+  ADMIN_CHAT_ID        = [your numeric Telegram user ID]
+                         → get it by messaging @userinfobot on Telegram
+
+  # Product — change per deployment for other products
+  PRODUCT_NAME         = TechGuyTool
+  PAYMENT_HOURS        = 5
+  PAYMENT_AMOUNT_USDT  = 1
+  PAYMENT_AMOUNT_USD   = 1
+
+  # Binance Pay — fill in after STEP 3
+  BINANCE_API_KEY      = [your Binance API key]
+  BINANCE_SECRET_KEY   = [your Binance secret key]
+  BINANCE_MERCHANT_ID  = [your Binance Pay merchant ID]
+
+  # PayPal — fill in after STEP 4
+  PAYPAL_CLIENT_ID     = [your PayPal Live client ID]
+  PAYPAL_SECRET        = [your PayPal Live secret]
+  PAYPAL_WEBHOOK_ID    = [your PayPal webhook ID]
+
+After deploy — verify relay is alive:
+  Visit: https://robust-peace-production-0630.up.railway.app/health
+  Expected: {"status":"ok","active_codes":0,"beta":true}
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ STEP 2 — LOCAL APP CONFIG
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+File: config/settings.py  line 29
+
+Set your bot's @username (BotFather gave this to you):
+  TELEGRAM_BOT_USERNAME = os.getenv("TECHGUY_BOT_USERNAME", "YourBotUsername").strip()
+
+This powers the "Activate via Telegram" button in the Technician panel.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ STEP 3 — BINANCE PAY  ⚠ DO THIS FIRST — KYC TAKES 1-3 DAYS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+PART A — Create API Key
+────────────────────────
+1. Login to Binance
+2. Top right → Account → API Management
+3. Click "Create API"
+   Label: TechGuyTool
+   Type: System generated
+4. Complete 2FA verification
+5. On the key page:
+   ✅ Enable "Binance Pay"  ← the ONLY permission needed
+   ❌ Leave everything else OFF (no spot, no futures, nothing)
+6. IP Access Restriction → "Restrict access to trusted IPs only"
+   Add your Railway server IP:
+     → Go to Railway → your service → Settings → Networking
+     → Copy the outbound IP shown there
+     → Paste it into Binance IP whitelist
+   ⚠ Railway can have multiple outbound IPs — add all shown
+   ⚠ If Railway doesn't show a static IP, set restriction to
+     "Unrestricted" temporarily (less secure but works)
+7. Save → copy both values into Railway env vars:
+   BINANCE_API_KEY    = the "API Key"  shown (long string)
+   BINANCE_SECRET_KEY = the "Secret Key" shown ONCE — copy it NOW
+                        Binance never shows the secret again
+
+PART B — Apply for Merchant Account
+─────────────────────────────────────
+8. Binance top menu → Pay → Merchant → "Apply Now"
+   or go to: merchant.binance.com
+9. Fill in business details (KYC required)
+   ⚠ This takes 1-3 days — apply as soon as possible
+10. After approval:
+    Binance Pay dashboard → Settings → API
+    Copy "Merchant ID" → paste into Railway:
+    BINANCE_MERCHANT_ID = [the number shown]
+
+PART C — Configure Webhook
+────────────────────────────
+11. Binance Pay Merchant dashboard → Settings → Webhook
+12. Set webhook URL:
+    https://robust-peace-production-0630.up.railway.app/binance-webhook
+13. Secret (webhook secret) — Binance uses your API Secret Key
+    for webhook signature verification. No separate secret needed.
+14. Save and click "Test" if available — you should see a 200 response
+
+How the connection works end-to-end:
+  User clicks /pay in bot
+  → Bot calls Binance API (signed with API Key + Secret Key + Merchant ID)
+  → Binance returns checkout URL + QR code
+  → User pays on Binance
+  → Binance sends webhook POST to /binance-webhook
+  → Server verifies signature using Secret Key
+  → Extracts user Telegram ID from trade number
+  → Adds hours to user account
+  → Sends Telegram message to user: "Payment confirmed!"
+  → Sends Telegram message to you: "Payment received"
+
+What Binance sends in the webhook (your server handles this automatically):
+  bizType    = "PAY"
+  bizStatus  = "PAY_SUCCESS"
+  bizData    → contains merchantTradeNo which encodes the user's Telegram ID
+  Header: BinancePay-Signature  ← verified against your Secret Key
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ STEP 4 — PAYPAL
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Go to developer.paypal.com → Log In with your PayPal account
+2. My Apps & Credentials → click "Live" tab (not Sandbox)
+3. Create App
+   App Name: TechGuyTool
+   Type: Merchant
+4. Copy into Railway env vars:
+   PAYPAL_CLIENT_ID = [shown on app page]
+   PAYPAL_SECRET    = [click "Show" to reveal]
+5. Scroll down to "Webhooks" section → Add Webhook
+   URL:   https://robust-peace-production-0630.up.railway.app/paypal-webhook
+   Event: PAYMENT.CAPTURE.COMPLETED  ← the only one needed
+6. Save → copy Webhook ID → Railway:
+   PAYPAL_WEBHOOK_ID = [shown under the webhook]
+
+How the connection works end-to-end:
+  User clicks "Card / PayPal" in bot
+  → Bot calls PayPal API (using Client ID + Secret to get token)
+  → PayPal returns an approval URL
+  → User pays on PayPal (card, balance, or PayPal Pay Later)
+  → PayPal sends webhook POST to /paypal-webhook
+  → Server verifies using PayPal's own signature verification API
+  → Extracts user Telegram ID from custom_id field
+  → Adds hours, notifies user + you via Telegram
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ STEP 5 — VERIFY EVERYTHING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Relay server:
+  [ ] https://[your-railway-url]/health  → {"status":"ok","beta":true}
+  [ ] https://[your-railway-url]/stats   → shows user counts
+
+Bot commands (message your own bot):
+  [ ] /start    → welcome message with beta countdown
+  [ ] /register → "Activated! Beta free until July 30"
+  [ ] /status   → shows plan: beta, active: Yes
+  [ ] /pay      → shows 3 buttons (Binance link, Binance QR, PayPal)
+  [ ] /stats    (message as @jaydumisuni) → live sessions + user counts
+  [ ] /users    (message as @jaydumisuni) → full registered user list
+
+App end-to-end:
+  [ ] Client mode opens → code appears (TG-XXXXXX) automatically
+  [ ] Technician mode → enter code → "REPAIR IN PROGRESS" shows on client
+  [ ] Chat works both directions
+  [ ] "Activate via Telegram" button opens the bot
+
+Payment test (after Binance approved):
+  [ ] /pay → Binance link button → checkout page opens
+  [ ] /pay → PayPal button → PayPal checkout opens
+  [ ] Complete a real $1 / 1 USDT test payment
+  [ ] Bot sends "Payment confirmed!" to the paying user
+  [ ] Bot sends "Payment received" to @jaydumisuni
+  [ ] /status shows hours_remaining increased
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ REUSING FOR OTHER PRODUCTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Same relay_server/ code. New Railway service. Different env vars only.
+
+Example for ISP Box Tool:
+  PRODUCT_NAME         = ISP Box Tool
+  PAYMENT_HOURS        = 10
+  PAYMENT_AMOUNT_USDT  = 2
+  PAYMENT_AMOUNT_USD   = 2
+  TELEGRAM_BOT_TOKEN   = [new bot token from BotFather]
+  BINANCE_API_KEY      = [same or new key]
+  BINANCE_MERCHANT_ID  = [same merchant — one merchant, many products]
+  PAYPAL_CLIENT_ID     = [same or new PayPal app]
+
+Zero code changes. Just env vars.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ WHAT HAPPENS ON JULY 30 (nothing manual required)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+- Bot /register → beta ended message + directs to /pay
+- Bot /pay → payment buttons appear
+- User pays → activated instantly → you get notified
+- Beta users keep working until their session ends naturally
+
+To start enforcing subscription on connect (optional, post-beta):
+  config/settings.py → set REQUIRE_KEY = True
+  Technician app will block connection without active hours.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ VPS MIGRATION (when demand grows)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+When Railway is not enough:
+1. Spin up a VPS (Hetzner/DigitalOcean/Vultr — $5-6/month)
+2. Copy relay_server/ to VPS, install: pip install flask python-telegram-bot
+3. Run: nohup python server.py &  (or use systemd for production)
+4. Update ONE value in two files:
+
+   relay/relay_client.py  line 1:
+     RELAY_URL = "https://YOUR_VPS_IP:8080"
+
+   config/settings.py  line 25:
+     RELAY_URL = os.getenv("TECHGUY_RELAY_URL", "https://YOUR_VPS_IP:8080")
+
+5. Update Binance + PayPal webhook URLs to the VPS IP
+6. Rebuild and redistribute the app
+
+That's the only change needed in the whole codebase.
+
+══════════════════════════════════════════════════════════════════
